@@ -26,7 +26,7 @@ ENV_FILE="${ENV_FILE:-/etc/glpi-plugins.env}"
 # chave-do-plugin | repositório | subpasta dentro do repositório ("." = raiz)
 MAPA=(
   "crm|crm-glpi|."
-  "vmo|vmo-glpi|."
+  "vmo|VMO-OAK-GLPI|."
   "ciclo|ciclo-glpi|."
   "gestaoeventos|gestao-de-eventos|."
   "indicadores|gestao-de-indicadores|indicadores"
