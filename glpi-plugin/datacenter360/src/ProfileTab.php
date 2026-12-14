@@ -12,6 +12,12 @@ use Session;
  */
 class ProfileTab extends CommonGLPI
 {
+    /** Direitos mostrados na matriz do perfil (bits: 1 ver, 2 coordenar, 1024 aprovar férias). */
+    public static function getRights(): array
+    {
+        return Access::rights();
+    }
+
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
         if ($item instanceof Profile && $item->getField('interface') === 'central') {
@@ -36,11 +42,11 @@ class ProfileTab extends CommonGLPI
         $item->displayRightsChoiceMatrix(
             [[
                 'itemtype' => Menu::class,
-                'label'    => 'Acessar o DataCenter 360 (menu lateral)',
-                'field'    => Menu::$rightname,
-                'rights'   => [READ => __('Read')],
+                'label'    => 'NOC 360 (painel, escala, plantão e férias)',
+                'field'    => Menu::RIGHT,
+                'rights'   => self::getRights(),
             ]],
-            ['canedit' => $canedit, 'default_class' => 'tab_bg_2', 'title' => 'DataCenter 360']
+            ['canedit' => $canedit, 'default_class' => 'tab_bg_2', 'title' => 'NOC 360']
         );
         if ($canedit) {
             echo "<div class='center mt-2'>";
@@ -49,6 +55,7 @@ class ProfileTab extends CommonGLPI
             echo "</div>";
             Html::closeForm();
         }
+        echo "<p class='text-secondary small mt-3'><b>Ver</b> abre o menu NOC e deixa o analista pedir as próprias férias (se o usuário dele estiver ligado em Equipe e horários). <b>Coordenar</b> edita escala, plantão e equipe e lança férias de qualquer analista. <b>Aprovar férias</b> decide os pedidos.</p>";
         echo "</div>";
         return true;
     }

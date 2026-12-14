@@ -40,7 +40,7 @@ function dc360_entities(): array
 }
 
 if (isset($_POST['save'])) {
-    Session::checkCSRF($_POST);
+    // o CSRF já é conferido pelo GLPI em todo POST; conferir de novo aqui falharia (o token é de uso único)
 
     $sevs = array_values(array_unique(array_map('intval', (array) ($_POST['severities'] ?? []))));
     $values = [

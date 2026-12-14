@@ -246,7 +246,7 @@ class Settings
     /** O usuário atual pode abrir o NOC 360? (direito do perfil e, se houver lista, estar nela; quem configura sempre pode). */
     public static function canView(): bool
     {
-        if (!\Session::haveRight(Menu::$rightname, READ)) {
+        if (!\Session::haveRight(Menu::RIGHT, READ)) {
             return false;
         }
         $v = self::viewerIds();
