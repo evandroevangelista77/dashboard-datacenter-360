@@ -61,7 +61,7 @@ class Menu extends CommonGLPI
             'plantao'  => ['Plantão', self::url('/front/plantao.php'), 'ti-phone-call'],
             'ferias'   => ['Férias da equipe', self::url('/front/ferias.php'), 'ti-beach'],
         ];
-        if (Access::canUpdate()) {
+        if (Access::canConfigure()) {
             $tabs['equipe'] = ['Configurações', self::url('/front/equipe.php'), 'ti-settings'];
         }
         return $tabs;

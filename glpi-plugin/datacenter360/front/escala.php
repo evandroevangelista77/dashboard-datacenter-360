@@ -90,7 +90,7 @@ $nav = "<div class='btn-group'><a class='btn btn-outline-secondary' href='" . $q
     . "<a class='btn " . ($view === 'semana' ? 'btn-primary' : 'btn-outline-secondary') . "' href='" . $q(['view' => 'semana']) . "'><i class='ti ti-calendar-week me-1'></i>Semana</a>"
     . "<a class='btn " . ($view === 'mes' ? 'btn-primary' : 'btn-outline-secondary') . "' href='" . $q(['view' => 'mes']) . "'><i class='ti ti-table me-1'></i>Mês</a>"
     . "<a class='btn " . ($view === 'calendario' ? 'btn-primary' : 'btn-outline-secondary') . "' href='" . $q(['view' => 'calendario']) . "'><i class='ti ti-calendar-month me-1'></i>Calendário</a></div>"
-    . ($canEdit ? Ui::button('Analistas e horários', Menu::url('/front/equipe.php'), 'ti-users-group', 'btn-outline-primary') : '');
+    . (Access::canConfigure() ? Ui::button('Analistas e horários', Menu::url('/front/equipe.php'), 'ti-users-group', 'btn-outline-primary') : '');
 echo "<div class='noc-dash'>";
 echo Ui::title('Escala do NOC · ' . $months[(int) substr($month, 5, 2)] . ' de ' . substr($month, 0, 4),
     'Quem está de serviço em cada turno de 12 horas. Clique num dia para ver os detalhes' . ($canEdit ? ' e trocar o analista.' : '.'), $nav);

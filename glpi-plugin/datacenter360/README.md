@@ -54,3 +54,7 @@ Em Plantão (quem coordena) há o cartão **Atualizar o plantão pela planilha**
 ```bash
 sudo bash glpi-atualizar-plugins.sh datacenter360
 ```
+
+## 1.6.1
+- PDF de cobrança em **uma página** (conclusão, gráficos e chamados a cobrar); a ficha completa fica no botão **PDF detalhado**.
+- Aba **Configurações** e botão "Configurar" só para o **Super-Admin** (direito de alterar a configuração do GLPI).

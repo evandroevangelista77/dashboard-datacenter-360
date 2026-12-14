@@ -25,6 +25,12 @@ class Access
         return !$only || in_array((int) Session::getLoginUserID(), $only, true) || Session::haveRight('config', UPDATE);
     }
 
+    /** Configurações do plugin: só o Super-Admin (quem pode alterar a configuração geral do GLPI). */
+    public static function canConfigure(): bool
+    {
+        return Session::haveRight('config', UPDATE);
+    }
+
     public static function canUpdate(): bool
     {
         return Session::haveRight(self::RIGHT, UPDATE);
@@ -40,7 +46,7 @@ class Access
     {
         return [
             READ          => 'Ver painel, escala, plantão e férias da equipe (e pedir as próprias férias)',
-            UPDATE        => 'Coordenar: editar escala, plantão e equipe; lançar férias de qualquer analista',
+            UPDATE        => 'Coordenar: editar escala e plantão; lançar férias de qualquer analista',
             self::APPROVE => 'Aprovar ou reprovar pedidos de férias',
         ];
     }

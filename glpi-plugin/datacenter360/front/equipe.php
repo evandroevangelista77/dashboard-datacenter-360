@@ -8,7 +8,10 @@ use GlpiPlugin\Datacenter360\Menu;
 use GlpiPlugin\Datacenter360\Ui;
 
 global $DB;
-Menu::guard(true);
+Menu::guard();
+if (!\GlpiPlugin\Datacenter360\Access::canConfigure()) {
+    throw new \Glpi\Exception\Http\AccessDeniedHttpException();
+}
 $self = Menu::url('/front/equipe.php');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -52,7 +55,7 @@ $users = [0 => '— não ligado —'] + Ui::users();
 
 echo "<div class='noc-dash'>";
 echo Ui::title('Configurações', 'Equipe e horários (analistas, rodízio da escala, turnos e plantão) e a cobrança de chamados.',
-    (Session::haveRight('config', UPDATE) ? Ui::button('Conexão do painel (Zabbix)', Menu::url('/front/config.form.php'), 'ti-plug-connected', 'btn-outline-secondary') : '')
+    Ui::button('Conexão do painel (Zabbix)', Menu::url('/front/config.form.php'), 'ti-plug-connected', 'btn-outline-secondary')
     . Ui::button('Escala do NOC', Menu::url('/front/escala.php'), 'ti-calendar-time', 'btn-outline-secondary'));
 $unlinked = array_filter(Equipe::all(), fn ($a) => !(int) $a['users_id']);
 if ($unlinked) {

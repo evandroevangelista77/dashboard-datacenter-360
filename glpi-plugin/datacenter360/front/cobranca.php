@@ -11,7 +11,6 @@ use GlpiPlugin\Datacenter360\Ui;
 
 Menu::guard();
 $self = Menu::url('/front/cobranca.php');
-$canEdit = Access::canUpdate();
 
 $set = Cobranca::settings();
 
@@ -51,7 +50,7 @@ $list = Cobranca::filter($data['tickets'], $f);
 if (isset($_GET['pdf']) && $error === '') {
     $who = getUserName(Session::getLoginUserID());
     $pdf = CobrancaPdf::build($list, ['days' => $data['days'], 'period' => $f['ticket'] ? 'all' : $f['period'], 'who' => 'Emitido por ' . $who, 'at' => $data['at'],
-        'all' => $f['ticket'] ? [] : Cobranca::filter($data['tickets'], ['only' => 'all'] + $f)]);
+        'all' => $f['ticket'] ? [] : Cobranca::filter($data['tickets'], ['only' => 'all'] + $f), 'full' => !empty($_GET['full']), 'single' => $f['ticket'] > 0]);
     $name = 'cobranca-chamados-' . ($f['ticket'] ?: date('Ymd-Hi')) . '.pdf';
     header('Content-Type: application/pdf');
     header('Content-Disposition: attachment; filename="' . $name . '"');
@@ -110,12 +109,12 @@ Drawer::add('k-none', 'Sem nenhuma interação', 'ti-message-off', '#a855f7', Dr
 Menu::header('Cobrança de chamados', 'cobranca');
 echo "<div class='noc-dash'>";
 echo Ui::title('Cobrança de chamados', 'Sem interação (acompanhamento, tarefa ou solução) há mais de ' . $data['days'] . ' dia(s) · posição de ' . $dt($data['at']),
-    ($canEdit ? Ui::button('Configurar', Menu::url('/front/equipe.php') . '#cobranca', 'ti-settings', 'btn-outline-secondary') : '')
-    . Ui::button('Atualizar', $qs(['refresh' => 1]), 'ti-refresh', 'btn-outline-secondary') . ($error === '' ? Ui::button('Gerar PDF de cobrança', $qs(['pdf' => 1]), 'ti-file-type-pdf') : ''));
+    (Access::canConfigure() ? Ui::button('Configurar', Menu::url('/front/equipe.php') . '#cobranca', 'ti-settings', 'btn-outline-secondary') : '')
+    . Ui::button('Atualizar', $qs(['refresh' => 1]), 'ti-refresh', 'btn-outline-secondary') . ($error === '' ? Ui::button('PDF detalhado', $qs(['pdf' => 1, 'full' => 1]), 'ti-files', 'btn-outline-secondary') . Ui::button('Gerar PDF de cobrança', $qs(['pdf' => 1]), 'ti-file-type-pdf') : ''));
 if ($error !== '') {
     echo Ui::flash('Não foi possível ler os chamados: ' . $error, 'danger');
 }
-if ($set['auto'] && !Cobranca::recipients()) {
+if (Access::canConfigure() && $set['auto'] && !Cobranca::recipients()) {
     echo "<div class='noc-todo'><b>Ninguém será avisado quando o PDF for gerado:</b> ligue os analistas aos usuários do GLPI em Configurações.</div>";
 }
 

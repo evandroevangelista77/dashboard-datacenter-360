@@ -4,7 +4,10 @@ namespace GlpiPlugin\Datacenter360;
 
 use TCPDF;
 
-/** PDF executivo de cobrança (A4 paisagem): resumo por área, gráficos da fila, quadro dos chamados e a ficha de cada um. */
+/**
+ * PDF executivo de cobrança (A4 paisagem). Por padrão cabe em uma página: conclusão, gráficos e os chamados a cobrar.
+ * Com 'full' sai o detalhado (resumo por área, gráficos, quadro e a ficha de cada um); com 'single', só a ficha do chamado.
+ */
 class CobrancaPdf
 {
     private const W = 297.0;
@@ -33,7 +36,7 @@ class CobrancaPdf
 
     /**
      * @param array $tickets saída de Cobranca::filter()
-     * @param array{days:int,period:string,who:string,at:int,new?:int[],all?:array} $meta all = fila em aberto para os gráficos
+     * @param array{days:int,period:string,who:string,at:int,new?:int[],all?:array,full?:bool,single?:bool} $meta all = fila em aberto para os gráficos
      */
     public static function build(array $tickets, array $meta): string
     {
@@ -50,13 +53,19 @@ class CobrancaPdf
         $p->SetCreator('NOC 360');
         $p->SetAuthor('OAKMONT GROUP');
         $p->SetTitle('Cobrança de chamados - ' . date('d/m/Y'));
-        $this->summary();
-        if (!empty($this->meta['all'])) {
-            $this->charts(array_values($this->meta['all']));
-        }
-        if ($this->tickets) {
-            $this->table();
+        if (!empty($this->meta['single']) && $this->tickets) {
             $this->details();
+        } elseif (empty($this->meta['full'])) {
+            $this->onePage();
+        } else {
+            $this->summary();
+            if (!empty($this->meta['all'])) {
+                $this->charts(array_values($this->meta['all']));
+            }
+            if ($this->tickets) {
+                $this->table();
+                $this->details();
+            }
         }
         $total = $p->getNumPages();
         for ($i = 1; $i <= $total; $i++) {
@@ -152,19 +161,7 @@ class CobrancaPdf
         $oldest = max(array_column($all, 'age_days'));
         $avg = (int) round(array_sum(array_column($all, 'age_days')) / $total);
 
-        // conclusão: o que o leitor precisa saber antes de olhar os gráficos
-        $p = $this->p;
-        $p->RoundedRect(self::MX, 29, self::CW, 15, 2, '1111', 'F', [], self::CARD);
-        $p->SetFillColor(...($stale ? self::C_ALERT : self::GREEN));
-        $p->Rect(self::MX, 29, 1.8, 15, 'F');
-        $byClient = array_count_values(array_column($all, 'client'));
-        arsort($byClient);
-        $top = (string) array_key_first($byClient);
-        $head = $stale
-            ? "$stale de $total chamados em aberto " . ($stale === 1 ? 'está parado' : 'estão parados') . ' além do prazo de ' . $this->meta['days'] . ' dia(s) sem interação.'
-            : "Os $total chamados em aberto tiveram interação dentro do prazo de " . $this->meta['days'] . ' dia(s).';
-        $this->text(self::MX + 6, 31.2, self::CW - 10, 5, $head, 11.5, 'B', self::INK);
-        $this->text(self::MX + 6, 37.4, self::CW - 10, 4, "$late com prazo de solução vencido · idade média de $avg dia(s), o mais antigo com $oldest · maior volume: $top ({$byClient[$top]} de $total).", 8.5, '', self::MUTED);
+        $this->headline($all, 29);
 
         $w = (self::CW - 2 * 4) / 3;
         $y = 48.0;
@@ -216,6 +213,131 @@ class CobrancaPdf
             $parts[] = [(string) $name, $status[$name], $colors[min($i, 3)]];
         }
         $this->share(self::MX + $half + 4, 180, $half, 'Situação no GLPI', $parts);
+    }
+
+    /** Conclusão: o que o leitor precisa saber antes de olhar os gráficos. */
+    private function headline(array $all, float $y): void
+    {
+        $total = count($all);
+        $stale = count(array_filter($all, fn ($t) => $t['stale']));
+        $late = count(array_filter($all, fn ($t) => $t['late']));
+        $oldest = max(array_column($all, 'age_days'));
+        $avg = (int) round(array_sum(array_column($all, 'age_days')) / $total);
+        $p = $this->p;
+        $p->RoundedRect(self::MX, $y, self::CW, 15, 2, '1111', 'F', [], self::CARD);
+        $p->SetFillColor(...($stale ? self::C_ALERT : self::GREEN));
+        $p->Rect(self::MX, $y, 1.8, 15, 'F');
+        $byClient = array_count_values(array_column($all, 'client'));
+        arsort($byClient);
+        $top = (string) array_key_first($byClient);
+        $head = $stale
+            ? "$stale de $total chamados em aberto " . ($stale === 1 ? 'está parado' : 'estão parados') . ' além do prazo de ' . $this->meta['days'] . ' dia(s) sem interação.'
+            : "Os $total chamados em aberto tiveram interação dentro do prazo de " . $this->meta['days'] . ' dia(s).';
+        $this->text(self::MX + 6, $y + 2.2, self::CW - 10, 5, $head, 11.5, 'B', self::INK);
+        $this->text(self::MX + 6, $y + 8.4, self::CW - 10, 4, "$late com prazo de solução vencido · idade média de $avg dia(s), o mais antigo com $oldest · maior volume: $top ({$byClient[$top]} de $total).", 8.5, '', self::MUTED);
+    }
+
+    /* ------------------------------------------------------------------ versão de uma página */
+
+    private function onePage(): void
+    {
+        $this->newPage('Cobrança de chamados do NOC');
+        $all = array_values($this->meta['all'] ?? $this->tickets);
+        $y = 28.0;
+        if ($all) {
+            $this->headline($all, $y);
+            $y += 18;
+            $total = count($all);
+            $stale = count(array_filter($all, fn ($t) => $t['stale']));
+            $p = $this->p;
+
+            // rosca: interação em dia
+            $w1 = 70.0;
+            $this->panel(self::MX, $y, $w1, 48, 'Interação em dia');
+            $cx = self::MX + 23;
+            $cy = $y + 28;
+            $this->donut($cx, $cy, 16, [[$total - $stale, self::C_OK], [$stale, self::C_ALERT]]);
+            $this->text($cx - 14, $cy - 4.6, 28, 7, round(($total - $stale) / $total * 100) . '%', 16, 'B', self::INK, 'C');
+            $this->text($cx - 14, $cy + 2.4, 28, 4, 'em dia', 7, '', self::MUTED, 'C');
+            foreach ([['Em dia', $total - $stale, self::C_OK], ['Parados', $stale, self::C_ALERT]] as $i => [$label, $n, $color]) {
+                $ly = $y + 17 + $i * 13;
+                $p->SetFillColor(...$color);
+                $p->Rect(self::MX + 46, $ly + 0.6, 1.2, 9, 'F');
+                $this->text(self::MX + 49, $ly, 20, 3.6, $label, 7.5, '', self::MUTED);
+                $this->text(self::MX + 49, $ly + 3.8, 20, 6, (string) $n, 13, 'B', self::INK);
+            }
+
+            $bars = [];
+            foreach (['até 1 d' => [0, 1], '2 a 3 d' => [2, 3], '4 a 7 d' => [4, 7], '8 a 15 d' => [8, 15], '16 d +' => [16, PHP_INT_MAX]] as $label => [$min, $max]) {
+                $in = array_filter($all, fn ($t) => $t['idle_days'] >= $min && $t['idle_days'] <= $max);
+                $over = count(array_filter($in, fn ($t) => $t['stale']));
+                $bars[] = [$label, [[count($in) - $over, self::C_OK], [$over, self::C_ALERT]]];
+            }
+            $this->columns(self::MX + $w1 + 4, $y, 82, 48, 'Tempo sem interação', 'Em vermelho, o que passou do prazo', $bars, $total);
+            $x3 = self::MX + $w1 + 4 + 82 + 4;
+            $this->stacked($x3, $y, self::MX + self::CW - $x3, 48, 'Quem está com a fila', $all, 'area', 5);
+            $y += 52;
+        }
+        $this->chargeList($y);
+    }
+
+    /** Os chamados a cobrar, do mais parado para o menos, com o último registro; o que não couber vai para o detalhado. */
+    private function chargeList(float $y): void
+    {
+        $p = $this->p;
+        $n = count($this->tickets);
+        $this->text(self::MX, $y, 180, 5, 'Chamados para cobrar (' . $n . ')', 11, 'B', self::INK);
+        $y += 6.5;
+        if (!$n) {
+            $this->text(self::MX, $y, 200, 5, 'Nenhum chamado passou do prazo sem interação.', 9.5, '', self::MUTED);
+            return;
+        }
+        $cols = [['Chamado', 15], ['Cliente e título', 67], ['Com quem está', 48], ['Status', 24], ['Aberto', 17], ['Parado', 12], ['Último registro', 90]];
+        $p->SetFillColor(...self::NAVY);
+        $p->Rect(self::MX, $y, self::CW, 6, 'F');
+        $x = self::MX;
+        foreach ($cols as [$label, $w]) {
+            $this->text($x + 1.5, $y + 1.2, $w - 3, 3.6, $label, 7.5, 'B', [255, 255, 255]);
+            $x += $w;
+        }
+        $y += 6;
+        $room = self::BOTTOM - $y;
+        // poucas linhas: até 3 linhas de texto por chamado; muitas: uma só
+        $per = $n * 11.6 <= $room ? 3 : ($n * 8.2 <= $room ? 2 : 1);
+        $h = $per * 3.5 + 1.2 + ($per > 1 ? 0 : 0.4);
+        $fit = (int) floor($room / $h);
+        $show = $n > $fit ? (int) floor(($room - 5) / $h) : $n;
+        foreach (array_slice($this->tickets, 0, $show) as $i => $t) {
+            if ($i % 2) {
+                $p->SetFillColor(...self::CARD);
+                $p->Rect(self::MX, $y, self::CW, $h, 'F');
+            }
+            $p->SetFillColor(...($t['stale'] ? self::C_ALERT : self::C_OK));
+            $p->Rect(self::MX, $y + 0.3, 0.9, $h - 0.6, 'F');
+            $e = $t['last'];
+            $last = $e ? date('d/m H:i', $e['ts']) . ' · ' . $e['author'] . ': ' . trim(str_replace(["\n", '[imagem]'], [' ', '(imagem)'], $e['text'])) : 'Nenhuma interação desde a abertura.';
+            $cells = [(string) $t['id'], $t['client'] . ' · ' . $t['title'], $t['holder'], $t['status'], date('d/m/y', $t['opened']), $t['idle_days'] . ' d', $last];
+            $x = self::MX;
+            foreach ($cells as $k => $value) {
+                $w = $cols[$k][1];
+                $lines = $this->lines($value, $w - 3, 7.6);
+                if (count($lines) > $per) {
+                    $lines = array_slice($lines, 0, $per);
+                    $lines[$per - 1] = mb_substr($lines[$per - 1], 0, -3) . '...';
+                }
+                foreach ($lines as $j => $line) {
+                    $this->text($x + 1.5, $y + 0.8 + $j * 3.5, $w - 3, 3.5, $line, 7.6, $k === 0 || $k === 5 ? 'B' : '', $k === 5 && $t['stale'] ? self::C_ALERT : self::INK);
+                }
+                if ($k === 0 && $t['url'] ?? '') {
+                    $p->Link($x, $y, $w, $h, $t['url']);
+                }
+                $x += $w;
+            }
+            $y += $h;
+        }
+        if ($show < $n) {
+            $this->text(self::MX, $y + 1, self::CW, 4, 'Mais ' . ($n - $show) . ' chamado(s) não couberam nesta página: veja o PDF detalhado na tela Cobrança de chamados.', 7.8, 'B', self::C_ALERT);
+        }
     }
 
     private function panel(float $x, float $y, float $w, float $h, string $title, string $sub = ''): void
@@ -293,7 +415,7 @@ class CobrancaPdf
     }
 
     /** Barras horizontais por $key: parados (vermelho) + em dia; quem tem parado vem primeiro, depois o maior volume. */
-    private function stacked(float $x, float $y, float $w, float $h, string $title, array $all, string $key): void
+    private function stacked(float $x, float $y, float $w, float $h, string $title, array $all, string $key, int $max_rows = 7): void
     {
         $this->panel($x, $y, $w, $h, $title);
         foreach ([['Parados', self::C_ALERT], ['Em dia', self::C_OK]] as $i => [$label, $color]) {
@@ -308,9 +430,9 @@ class CobrancaPdf
             $g[$t[$key]][$t['stale'] ? 0 : 1]++;
         }
         uasort($g, fn ($a, $b) => $b[0] <=> $a[0] ?: array_sum($b) <=> array_sum($a));
-        if (count($g) > 7) {
-            $rest = array_slice($g, 6, null, true);
-            $g = array_slice($g, 0, 6, true) + ['Demais (' . count($rest) . ')' => [array_sum(array_column($rest, 0)), array_sum(array_column($rest, 1))]];
+        if (count($g) > $max_rows) {
+            $rest = array_slice($g, $max_rows - 1, null, true);
+            $g = array_slice($g, 0, $max_rows - 1, true) + ['Demais (' . count($rest) . ')' => [array_sum(array_column($rest, 0)), array_sum(array_column($rest, 1))]];
         }
         $max = max(1, ...array_values(array_map('array_sum', $g)));
         $labelW = 46.0;
